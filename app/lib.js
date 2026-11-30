@@ -123,7 +123,8 @@ export function messageErreur(e) {
   if (m.includes('already registered') || m.includes('already been registered')) return 'Ce numéro a déjà un compte. Connecte-toi.';
   if (m.includes('Invalid login')) return 'Numéro ou mot de passe incorrect.';
   if (m.includes('Failed to fetch') || m.includes('NetworkError')) return 'Pas de connexion. Réessaie.';
-  return 'Une erreur est survenue. Réessaie.';
+  if (/rate limit|too many|over_email/i.test(m)) return "Trop d'essais pour le moment. Attends 10 minutes puis réessaie. (" + m.slice(0, 120) + ')';
+  return 'Une erreur est survenue. Réessaie.' + (m ? ' (' + m.slice(0, 160) + ')' : '');
 }
 
 // Adresse du site : change seulement NEXT_PUBLIC_SITE_URL (ex : https://togoboutik.com) quand tu auras un domaine.
@@ -134,3 +135,4 @@ export function siteUrl() {
   if (typeof window !== 'undefined') return window.location.origin;
   return 'https://togoboutik.vercel.app';
 }
+  
