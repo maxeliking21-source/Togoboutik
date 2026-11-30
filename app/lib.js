@@ -52,8 +52,10 @@ export function normTel(input) {
   return '+228' + d;
 }
 
+// Supabase refuse les adresses dont le domaine n'existe pas (ex : @togoboutik.app).
+// On utilise donc un domaine réel. Aucun email n'est envoyé : ce n'est qu'un identifiant interne.
 export function fakeEmail(tel) {
-  return tel.replace(/\D/g, '') + '@togoboutik.app';
+  return 'tb' + tel.replace(/\D/g, '') + '@gmail.com';
 }
 
 export function slugify(s) {
@@ -134,5 +136,5 @@ export function siteUrl() {
   if (env) return env.replace(/\/$/, '');
   if (typeof window !== 'undefined') return window.location.origin;
   return 'https://togoboutik.vercel.app';
-}
-  
+    }
+                              
