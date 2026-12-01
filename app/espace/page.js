@@ -472,4 +472,623 @@ function Section({ titre, children }) {
 }
 
 function Profil({ shop, uid, onShopChange }) {
-  const [f, setF] = useState({ nom: shop.nom_boutique, desc: shop.description || '', ville: shop.ville || 'Lomé', quartier: shop.quartier || '', wa: shop.whatsapp_number.replace('+228', ''), mixx: (shop.mixx_number || '').
+  const [f, setF] = useState({ nom: shop.nom_boutique, desc: shop.description || '', ville: shop.ville || 'Lomé', quartier: shop.quartier || '', wa: shop.whatsapp_number.replace('+228', ''), mixx: (shop.mixx_number || '').replace('+228', ''), flooz: (shop.flooz_number || '').replace('+228', '') });
+  const [msg, setMsg] = useState('');
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+
+  async function sauver(e) {
+    e.preventDefault();
+    const digits = f.wa.replace(/\D/g, '').replace(/^228/, '');
+    if (digits.length !== 8) return setMsg('Numéro WhatsApp invalide.');
+    const nettoyer = (v) => v.replace(/\D/g, '').replace(/^228/, '');
+    const mixx = nettoyer(f.mixx);
+    const flooz = nettoyer(f.flooz);
+    if (mixx && mixx.length !== 8) return setMsg('Numéro Mixx invalide : 8 chiffres.');
+    if (flooz && flooz.length !== 8) return setMsg('Numéro Flooz invalide : 8 chiffres.');
+    if (mixx && flooz && mixx === flooz) return setMsg('Le numéro Mixx et le numéro Flooz doivent être différents.');
+    const { error } = await supabase.from('shops').update({
+      nom_boutique: f.nom.trim(), description: f.desc.trim() || null, ville: f.ville, quartier: f.quartier.trim() || null, whatsapp_number: '+228' + digits,
+      mixx_number: mixx ? '+228' + mixx : null, flooz_number: flooz ? '+228' + flooz : null,
+    }).eq('id', shop.id);
+    setMsg(error ? messageErreur(error) : '✓ Enregistré');
+    if (!error) onShopChange();
+  }
+  async function logo(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    setMsg('Envoi du logo…');
+    try {
+      const url = await uploadPhoto(file, uid);
+      await supabase.from('shops').update({ logo_url: url }).eq('id', shop.id);
+      setMsg('✓ Logo changé');
+      onShopChange();
+    } catch (_) { setMsg("Le logo n'a pas pu être envoyé."); }
+  }
+
+  return (
+    <form onSubmit={sauver} className="space-y-3">
+      <div className="flex items-center gap-3">
+        {shop.logo_url ? <img src={shop.logo_url} alt="" className="h-16 w-16 rounded-full object-cover" /> : <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gray-200 text-2xl">🏪</div>}
+        <label className="btn-sm cursor-pointer bg-gray-100">Changer le logo<input type="file" accept="image/*" className="hidden" onChange={logo} /></label>
+      </div>
+      <div><label className="label">Nom de la boutique</label><input className="input" value={f.nom} onChange={set('nom')} /></div>
+      <div><label className="label">Description</label><textarea className="input" rows={3} value={f.desc} onChange={set('desc')} /></div>
+      <div className="grid grid-cols-2 gap-3">
+        <div><label className="label">Ville</label><select className="input" value={f.ville} onChange={set('ville')}>{VILLES.map((v) => <option key={v}>{v}</option>)}</select></div>
+        <div><label className="label">Quartier</label><input className="input" value={f.quartier} onChange={set('quartier')} /></div>
+      </div>
+      <div><label className="label">Numéro WhatsApp</label><input className="input" inputMode="tel" value={f.wa} onChange={set('wa')} /></div>
+      <div className="rounded-2xl bg-orange-50 p-3">
+        <p className="font-bold">Où tes clients t’envoient l’argent</p>
+        <p className="mb-2 text-sm text-gray-700">Remplis un seul numéro ou les deux (ils doivent être différents). Un mode laissé vide n’apparaît pas chez le client. Sans aucun numéro, il n’y a que le paiement à la livraison.</p>
+        <label className="label">Numéro Mixx by Yas (facultatif)</label>
+        <input className="input" inputMode="tel" value={f.mixx} onChange={set('mixx')} placeholder="Ex : 90 12 34 56" />
+        <label className="label mt-2">Numéro Flooz (facultatif)</label>
+        <input className="input" inputMode="tel" value={f.flooz} onChange={set('flooz')} placeholder="Ex : 99 12 34 56" />
+      </div>
+      {msg && <p className="font-bold text-wa-dark">{msg}</p>}
+      <button className="btn-green">Enregistrer</button>
+    </form>
+  );
+}
+
+function Zones({ shop }) {
+  const [zones, setZones] = useState([]);
+  const [nom, setNom] = useState('');
+  const [prix, setPrix] = useState('');
+  const charger = useCallback(async () => {
+    const { data } = await supabase.from('delivery_zones').select('*').eq('shop_id', shop.id).order('prix');
+    setZones(data || []);
+  }, [shop.id]);
+  useEffect(() => { charger(); }, [charger]);
+
+  async function ajouter(e) {
+    e.preventDefault();
+    const p = parseInt(prix, 10);
+    if (nom.trim().length < 2 || !(p >= 0)) return;
+    await supabase.from('delivery_zones').insert({ shop_id: shop.id, nom: nom.trim(), prix: p });
+    setNom(''); setPrix(''); charger();
+  }
+  async function modifier(z) {
+    const v = window.prompt(`Nouveau prix de livraison pour ${z.nom} (FCFA) :`, z.prix);
+    const p = parseInt(v, 10);
+    if (v === null || !(p >= 0)) return;
+    await supabase.from('delivery_zones').update({ prix: p }).eq('id', z.id);
+    charger();
+  }
+  async function suppr(z) {
+    if (!confirm(`Supprimer la zone ${z.nom} ?`)) return;
+    await supabase.from('delivery_zones').delete().eq('id', z.id);
+    charger();
+  }
+
+  return (
+    <div className="space-y-3">
+      <p className="text-gray-700">Le client choisit sa zone et le prix de livraison s’ajoute au total.</p>
+      {zones.map((z) => (
+        <div key={z.id} className="flex items-center justify-between gap-2 rounded-xl bg-gray-50 p-3">
+          <div className="min-w-0"><p className="truncate font-bold">{z.nom}</p><p>{fcfa(z.prix)}</p></div>
+          <div className="flex shrink-0 gap-2">
+            <button onClick={() => modifier(z)} className="btn-sm bg-white !px-3 !py-2">Prix</button>
+            <button onClick={() => suppr(z)} className="btn-sm bg-red-50 !px-3 !py-2 text-red-700">✕</button>
+          </div>
+        </div>
+      ))}
+      <form onSubmit={ajouter} className="space-y-2">
+        <input className="input" placeholder="Zone (ex : Agoè)" value={nom} onChange={(e) => setNom(e.target.value)} />
+        <input className="input" inputMode="numeric" placeholder="Prix livraison (ex : 1500)" value={prix} onChange={(e) => setPrix(e.target.value)} />
+        <button className="btn-green">Ajouter la zone</button>
+      </form>
+    </div>
+  );
+}
+
+function Abonnement({ shop }) {
+  const [subs, setSubs] = useState([]);
+  const [msg, setMsg] = useState('');
+  const admin = process.env.NEXT_PUBLIC_ADMIN_WHATSAPP || '';
+  const payNum = process.env.NEXT_PUBLIC_ADMIN_PAY_NUMBER || admin;
+
+  const charger = useCallback(async () => {
+    const { data } = await supabase.from('subscriptions').select('*').eq('shop_id', shop.id).order('created_at', { ascending: false }).limit(5);
+    setSubs(data || []);
+  }, [shop.id]);
+  useEffect(() => { charger(); }, [charger]);
+
+  async function demander(offre) {
+    const o = OFFRES[offre];
+    const { error } = await supabase.from('subscriptions').insert({ shop_id: shop.id, offre, montant: o.prix, statut_paiement: 'impaye' });
+    if (error) return setMsg(messageErreur(error));
+    charger();
+    setMsg(`Demande envoyée. Paie ${fcfa(o.prix)} par Mixx by Yas ou Flooz au ${payNum}, puis envoie la preuve sur WhatsApp.`);
+    if (admin) window.open(waLink(admin, `Bonjour, je veux l'offre ${o.nom} (${fcfa(o.prix)}/mois) pour ma boutique "${shop.nom_boutique}" (${shop.slug}). Je viens de payer. Code de transaction : `), '_blank');
+  }
+
+  return (
+    <div className="space-y-3">
+      <p className="text-lg">Offre actuelle : <b className="text-wa-dark">{OFFRES[shop.abonnement].nom}</b></p>
+      {['start', 'pro'].filter((k) => k !== shop.abonnement).map((k) => (
+        <div key={k} className="rounded-xl border-2 border-gray-200 p-3">
+          <p className="text-lg font-extrabold">{OFFRES[k].nom} : <span className="text-promo">{fcfa(OFFRES[k].prix)}/mois</span></p>
+          <p className="text-gray-700">{OFFRES[k].produits === Infinity ? 'Produits illimités' : `${OFFRES[k].produits} produits`}</p>
+          <button onClick={() => demander(k)} className="btn-orange mt-2 py-3 text-base">Passer à {OFFRES[k].nom}</button>
+        </div>
+      ))}
+      {msg && <p className="rounded-xl bg-orange-50 p-3 font-bold">{msg}</p>}
+      {subs.length > 0 && (
+        <div>
+          <p className="font-bold">Mes demandes</p>
+          {subs.map((s) => (
+            <p key={s.id} className="text-sm text-gray-700">
+              {OFFRES[s.offre].nom} · {fcfa(s.montant)} · {s.statut_paiement === 'paye' ? '✅ Payé' : '⏳ En attente'}
+            </p>
+          ))}
+        </div>
+      )}
+      <p className="text-xs text-gray-500">V1 : le paiement est vérifié à la main par TogoBoutik. Le paiement automatique (FedaPay / PayGate) viendra en V2.</p>
+    </div>
+  );
+}
+
+const FILTRES = [['', 'Toutes'], ['nouvelle', 'Nouvelles'], ['confirmee', 'Confirmées'], ['en_livraison', 'En livraison'], ['livree', 'Livrées'], ['annulee', 'Annulées']];
+
+function VisitesTable({ visits, orders }) {
+  const now = new Date();
+  const iso = (d) => d.toISOString().slice(0, 10);
+  const jourDe = (n) => { const d = new Date(now); d.setDate(d.getDate() - n); return iso(d); };
+  const valides = orders.filter((o) => o.statut !== 'annulee');
+  const periodes = [
+    { nom: 'Aujourd’hui', ok: (j) => j === jourDe(0) },
+    { nom: 'Hier', ok: (j) => j === jourDe(1) },
+    { nom: '7 derniers jours', ok: (j) => j >= jourDe(6) && j <= jourDe(0) },
+    { nom: 'Ce mois', ok: (j) => j.slice(0, 7) === iso(now).slice(0, 7) },
+  ];
+  const lignes = periodes.map(({ nom, ok }) => {
+    const v = visits.filter((x) => ok(x.jour)).reduce((t, x) => t + x.vues, 0);
+    const c = valides.filter((o) => ok(String(o.date).slice(0, 10))).length;
+    return { nom, v, c, taux: v > 0 ? Math.min(100, Math.round((c / v) * 100)) + ' %' : '–' };
+  });
+  return (
+    <div className="card">
+      <p className="mb-2 text-lg font-extrabold">👀 Visites de ta boutique</p>
+      <table className="w-full text-left">
+        <thead>
+          <tr className="border-b border-gray-200 text-sm text-gray-600">
+            <th className="py-2 pr-2 font-bold">Période</th>
+            <th className="py-2 px-1 text-right font-bold">Visites</th>
+            <th className="py-2 px-1 text-right font-bold">Commandes</th>
+            <th className="py-2 pl-1 text-right font-bold">Taux</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lignes.map((l) => (
+            <tr key={l.nom} className="border-b border-gray-100 last:border-0">
+              <td className="py-2 pr-2 font-bold">{l.nom}</td>
+              <td className="py-2 px-1 text-right text-lg font-extrabold">{l.v}</td>
+              <td className="py-2 px-1 text-right text-lg font-extrabold text-wa-dark">{l.c}</td>
+              <td className="py-2 pl-1 text-right font-bold text-promo">{l.taux}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-2 text-xs text-gray-500">Une personne = une visite par jour. Tes propres visites (connecté) ne sont pas comptées. Taux = commandes ÷ visites.</p>
+    </div>
+  );
+}
+
+function OrdersTab({ shop, orders, visits, reload }) {
+  const [filtre, setFiltre] = useState('');
+  const [busy, setBusy] = useState(null);
+  const liste = orders.filter((o) => !filtre || o.statut === filtre);
+
+  async function changer(o, statut) {
+    setBusy(o.id);
+    await supabase.from('orders').update({ statut }).eq('id', o.id);
+    await reload();
+    setBusy(null);
+  }
+
+  function msgWhatsapp(o) {
+    return (
+      `Bonjour ${o.nom_client}, c'est ${shop.nom_boutique}.\n` +
+      `J'ai bien reçu ta commande : ${o.produit_nom || 'produit'} x${o.quantite}.\n` +
+      `Total : ${fcfa(o.total)} (livraison ${fcfa(o.livraison_prix)} comprise).\n` +
+      `Livraison : ${o.quartier}, ${o.repere || ''}.\n` +
+      (o.mode_paiement === 'livraison' ? 'Paiement à la livraison.' : `Paiement ${PAIEMENTS[o.mode_paiement]} (code : ${o.code_transaction || '?'}).`) +
+      `\nPeux-tu me confirmer ?`
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <h2 className="text-2xl font-extrabold">Commandes</h2>
+      <VisitesTable visits={visits || []} orders={orders} />
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        {FILTRES.map(([k, l]) => (
+          <button key={k} onClick={() => setFiltre(k)} className={`shrink-0 rounded-full px-4 py-2 font-bold ${filtre === k ? 'bg-wa text-white' : 'bg-gray-100'}`}>{l}</button>
+        ))}
+      </div>
+
+      {liste.length === 0 && (
+        <div className="card text-center text-gray-600">
+          <p className="text-4xl">📭</p>
+          <p className="mt-1">Aucune commande ici. Partage ton lien pour en recevoir !</p>
+        </div>
+      )}
+
+      {liste.map((o) => {
+        const st = STATUTS[o.statut];
+        const next = SUIVANT[o.statut];
+        return (
+          <div key={o.id} className="card space-y-2">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate text-lg font-extrabold">{o.nom_client}</p>
+                <p className="text-sm text-gray-600">{new Date(o.date).toLocaleString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
+              </div>
+              <span className={`shrink-0 rounded-full px-3 py-1 text-sm font-extrabold ${st.cls}`}>{st.label}</span>
+            </div>
+            <p className="font-bold">{o.produit_nom || 'Produit'} x{o.quantite}</p>
+            <p className="text-xl font-extrabold text-wa-dark">{fcfa(o.total)}</p>
+            <p className="text-sm text-gray-700">📍 {o.quartier}{o.repere ? ` : ${o.repere}` : ''}</p>
+            <p className="text-sm text-gray-700">📞 {o.telephone_client}</p>
+            <p className="text-sm text-gray-700">
+              💳 {PAIEMENTS[o.mode_paiement]}{o.code_transaction ? ` · code ${o.code_transaction}` : ''}
+            </p>
+
+            <a href={waLink(o.telephone_client, msgWhatsapp(o))} target="_blank" rel="noreferrer" className="btn-green py-3 text-base">
+              💬 Contacter sur WhatsApp
+            </a>
+            <div className="flex gap-2">
+              {next && (
+                <button disabled={busy === o.id} onClick={() => changer(o, next.to)} className="btn-sm flex-1 bg-promo text-white">
+                  {next.label}
+                </button>
+              )}
+              {o.statut !== 'annulee' && o.statut !== 'livree' && (
+                <button
+                  disabled={busy === o.id}
+                  onClick={() => confirm('Annuler cette commande ?') && changer(o, 'annulee')}
+                  className="btn-sm bg-gray-100"
+                >
+                  Annuler
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+const JOURS = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
+const cle = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+
+function StatsTab({ orders }) {
+  const valides = orders.filter((o) => o.statut !== 'annulee');
+  const now = new Date();
+  const auj = cle(now);
+
+  const ventesAujourdhui = valides.filter((o) => cle(new Date(o.date)) === auj).reduce((s, o) => s + o.total, 0);
+  const ventesMois = valides
+    .filter((o) => { const d = new Date(o.date); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); })
+    .reduce((s, o) => s + o.total, 0);
+
+  const jours = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(now);
+    d.setDate(now.getDate() - (6 - i));
+    const total = valides.filter((o) => cle(new Date(o.date)) === cle(d)).reduce((s, o) => s + o.total, 0);
+    return { label: JOURS[d.getDay()], total };
+  });
+  const max = Math.max(...jours.map((j) => j.total), 1);
+
+  return (
+    <div className="space-y-4">
+      <h2 className="text-2xl font-extrabold">Dashboard</h2>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="card">
+          <p className="text-sm font-bold text-gray-600">Ventes aujourd’hui</p>
+          <p className="text-2xl font-extrabold text-wa-dark">{fcfa(ventesAujourdhui)}</p>
+        </div>
+        <div className="card">
+          <p className="text-sm font-bold text-gray-600">Ventes ce mois</p>
+          <p className="text-2xl font-extrabold text-wa-dark">{fcfa(ventesMois)}</p>
+        </div>
+      </div>
+      <div className="card">
+        <p className="text-sm font-bold text-gray-600">Nombre de commandes</p>
+        <p className="text-3xl font-extrabold">{valides.length}</p>
+        <p className="text-sm text-gray-600">
+          {orders.filter((o) => o.statut === 'nouvelle').length} nouvelle(s) à traiter
+        </p>
+      </div>
+
+      <div className="card">
+        <p className="mb-3 text-lg font-extrabold">Les 7 derniers jours</p>
+        <div className="flex h-40 items-end gap-2">
+          {jours.map((j, i) => (
+            <div key={i} className="flex h-full flex-1 flex-col items-center justify-end">
+              <span className="mb-1 text-[11px] font-bold text-gray-600">{j.total ? Math.round(j.total / 1000) + 'k' : ''}</span>
+              <div
+                className={`w-full rounded-t-lg ${i === 6 ? 'bg-wa' : 'bg-green-200'}`}
+                style={{ height: `${Math.max((j.total / max) * 100, j.total ? 6 : 2)}%` }}
+              />
+              <span className="mt-1 text-xs font-bold">{j.label}</span>
+            </div>
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-gray-500">Montants en milliers de FCFA (k). Commandes annulées non comptées.</p>
+      </div>
+    </div>
+  );
+}
+
+const ONGLETS = [
+  { id: 'boutique', label: 'Boutique', icon: '🛍️' },
+  { id: 'commandes', label: 'Commandes', icon: '📦' },
+  { id: 'dashboard', label: 'Dashboard', icon: '📊' },
+];
+
+function Dashboard() {
+  const router = useRouter();
+  const [uid, setUid] = useState(null);
+  const [shop, setShop] = useState(undefined);
+  const [orders, setOrders] = useState([]);
+  const [visits, setVisits] = useState([]);
+  const [tab, setTab] = useState('boutique');
+
+  const chargerShop = useCallback(async (userId) => {
+    const { data } = await supabase.from('shops').select('*').eq('user_id', userId).maybeSingle();
+    setShop(data || null);
+    return data;
+  }, []);
+
+  const chargerOrders = useCallback(async (shopId) => {
+    const { data } = await supabase
+      .from('orders')
+      .select('*')
+      .eq('shop_id', shopId)
+      .order('date', { ascending: false })
+      .limit(300);
+    setOrders(data || []);
+    const debut = new Date();
+    debut.setDate(debut.getDate() - 40);
+    const { data: v } = await supabase
+      .from('visits')
+      .select('jour, vues')
+      .eq('shop_id', shopId)
+      .gte('jour', debut.toISOString().slice(0, 10));
+    setVisits(v || []);
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) return router.replace('/connexion');
+      setUid(data.session.user.id);
+      const s = await chargerShop(data.session.user.id);
+      if (s) chargerOrders(s.id);
+    })();
+  }, [router, chargerShop, chargerOrders]);
+
+  // Notifications in-app : on vérifie les nouvelles commandes toutes les 30 secondes
+  useEffect(() => {
+    if (!shop) return;
+    const t = setInterval(() => chargerOrders(shop.id), 30000);
+    return () => clearInterval(t);
+  }, [shop, chargerOrders]);
+
+  async function quitter() {
+    await supabase.auth.signOut();
+    router.replace('/');
+  }
+
+  if (shop === undefined) return <p className="p-6 text-gray-600">Chargement…</p>;
+  if (shop === null)
+    return (
+      <main className="p-6">
+        <p className="err">Aucune boutique trouvée pour ce compte.</p>
+        <button onClick={quitter} className="btn-line mt-4">Me déconnecter</button>
+      </main>
+    );
+
+  const nouvelles = orders.filter((o) => o.statut === 'nouvelle').length;
+
+  return (
+    <div className="pb-28">
+      <header className="flex items-center justify-between gap-2 border-b border-gray-200 px-4 py-3">
+        <div className="min-w-0">
+          <p className="truncate text-xl font-extrabold">{shop.nom_boutique}</p>
+          {shop.statut !== 'actif' && <p className="text-sm font-bold text-promo">Boutique {shop.statut === 'bloque' ? 'bloquée' : 'en pause'}</p>}
+        </div>
+        <div className="flex shrink-0 gap-2">
+          <Link href={`/b/${shop.slug}`} className="btn-sm bg-gray-100">Voir</Link>
+          <button onClick={quitter} className="btn-sm bg-gray-100">Sortir</button>
+        </div>
+      </header>
+
+      <main className="px-4 py-4">
+        {tab === 'boutique' && <BoutiqueTab shop={shop} uid={uid} onShopChange={() => chargerShop(uid)} />}
+        {tab === 'commandes' && <OrdersTab shop={shop} orders={orders} visits={visits} reload={() => chargerOrders(shop.id)} />}
+        {tab === 'dashboard' && <StatsTab orders={orders} />}
+      </main>
+
+      <nav className="fixed bottom-0 left-0 right-0 z-10 border-t border-gray-200 bg-white">
+        <div className="mx-auto flex max-w-xl">
+          {ONGLETS.map((o) => (
+            <button
+              key={o.id}
+              onClick={() => setTab(o.id)}
+              className={`relative flex flex-1 flex-col items-center gap-0.5 py-3 text-sm font-bold ${tab === o.id ? 'text-wa-dark' : 'text-gray-500'}`}
+            >
+              <span className="text-2xl">{o.icon}</span>
+              {o.label}
+              {o.id === 'commandes' && nouvelles > 0 && (
+                <span className="absolute right-[22%] top-1 rounded-full bg-promo px-2 text-xs font-extrabold text-white">{nouvelles}</span>
+              )}
+              {tab === o.id && <span className="absolute top-0 h-1 w-12 rounded-b bg-wa" />}
+            </button>
+          ))}
+        </div>
+      </nav>
+    </div>
+  );
+}
+
+function Admin() {
+  const router = useRouter();
+  const [ok, setOk] = useState(undefined);
+  const [shops, setShops] = useState([]);
+  const [subs, setSubs] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [q, setQ] = useState('');
+
+  const charger = useCallback(async () => {
+    const [a, b, c] = await Promise.all([
+      supabase.from('shops').select('*, users(nom_complet, telephone)').order('created_at', { ascending: false }),
+      supabase.from('subscriptions').select('*, shops(nom_boutique, slug)').order('created_at', { ascending: false }),
+      supabase.from('orders').select('shop_id, total, statut, date'),
+    ]);
+    setShops(a.data || []);
+    setSubs(b.data || []);
+    setOrders(c.data || []);
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) return router.replace('/connexion');
+      const { data: u } = await supabase.from('users').select('role').eq('id', data.session.user.id).maybeSingle();
+      if (!u || u.role !== 'super_admin') return setOk(false);
+      setOk(true);
+      charger();
+    })();
+  }, [router, charger]);
+
+  async function statut(s, v) {
+    await supabase.from('shops').update({ statut: v }).eq('id', s.id);
+    charger();
+  }
+  async function offre(s, v) {
+    await supabase.from('shops').update({ abonnement: v }).eq('id', s.id);
+    charger();
+  }
+  async function marquerPaye(sub) {
+    const debut = new Date();
+    const fin = new Date(); fin.setDate(fin.getDate() + 30);
+    const iso = (d) => d.toISOString().slice(0, 10);
+    await supabase.from('subscriptions').update({ statut_paiement: 'paye', date_debut: iso(debut), date_fin: iso(fin) }).eq('id', sub.id);
+    await supabase.from('shops').update({ abonnement: sub.offre }).eq('id', sub.shop_id);
+    charger();
+  }
+
+  if (ok === undefined) return <p className="p-6 text-gray-600">Chargement…</p>;
+  if (!ok)
+    return (
+      <main className="p-6">
+        <p className="err">Accès réservé au super admin.</p>
+        <Link href="/dashboard" className="btn-line mt-4">Retour</Link>
+      </main>
+    );
+
+  const revenuVentes = (id) => orders.filter((o) => o.shop_id === id && o.statut !== 'annulee').reduce((s, o) => s + o.total, 0);
+  const moisCle = new Date().toISOString().slice(0, 7);
+  const payes = subs.filter((s) => s.statut_paiement === 'paye');
+  const revenuMois = payes.filter((s) => (s.date_debut || '').startsWith(moisCle)).reduce((t, x) => t + x.montant, 0);
+  const ventesMois = orders.filter((o) => o.statut !== 'annulee' && (o.date || '').startsWith(moisCle)).reduce((t, o) => t + o.total, 0);
+  const impayes = subs.filter((s) => s.statut_paiement === 'impaye');
+  const liste = shops.filter((s) => !q || (s.nom_boutique + s.slug + (s.users?.telephone || '')).toLowerCase().includes(q.toLowerCase()));
+
+  return (
+    <main className="space-y-4 px-4 py-5">
+      <div className="flex items-center justify-between">
+        <h1 className="text-3xl font-extrabold">Super admin</h1>
+        <button onClick={async () => { await supabase.auth.signOut(); router.replace('/'); }} className="btn-sm bg-gray-100">Sortir</button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <div className="card"><p className="text-sm font-bold text-gray-600">Boutiques</p><p className="text-3xl font-extrabold">{shops.length}</p></div>
+        <div className="card"><p className="text-sm font-bold text-gray-600">Actives</p><p className="text-3xl font-extrabold text-wa-dark">{shops.filter((s) => s.statut === 'actif').length}</p></div>
+        <div className="card col-span-2"><p className="text-sm font-bold text-gray-600">Revenus du mois (abonnements payés)</p><p className="text-3xl font-extrabold text-wa-dark">{fcfa(revenuMois)}</p></div>
+        <div className="card"><p className="text-sm font-bold text-gray-600">Abonnements payés</p><p className="text-3xl font-extrabold text-wa-dark">{payes.length}</p></div>
+        <div className="card"><p className="text-sm font-bold text-gray-600">Abonnements impayés</p><p className="text-3xl font-extrabold text-promo">{impayes.length}</p></div>
+        <div className="card col-span-2"><p className="text-sm font-bold text-gray-600">Ventes des boutiques ce mois</p><p className="text-xl font-extrabold">{fcfa(ventesMois)}</p></div>
+      </div>
+
+      {impayes.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="text-xl font-extrabold">Demandes d’abonnement à valider</h2>
+          {impayes.map((s) => (
+            <div key={s.id} className="card flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate font-bold">{s.shops?.nom_boutique}</p>
+                <p className="text-sm text-gray-600">{OFFRES[s.offre].nom} · {fcfa(s.montant)}</p>
+              </div>
+              <button onClick={() => marquerPaye(s)} className="btn-sm shrink-0 bg-wa text-white">Marquer payé</button>
+            </div>
+          ))}
+        </section>
+      )}
+
+      <section className="space-y-2">
+        <h2 className="text-xl font-extrabold">Toutes les boutiques</h2>
+        <input className="input" placeholder="Chercher (nom, lien, téléphone)" value={q} onChange={(e) => setQ(e.target.value)} />
+        {liste.map((s) => (
+          <div key={s.id} className="card space-y-2">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <Link href={`/b/${s.slug}`} className="block truncate text-lg font-extrabold underline">{s.nom_boutique}</Link>
+                <p className="text-sm text-gray-600">{s.users?.nom_complet} · {s.users?.telephone} · {s.ville}</p>
+              </div>
+              <span className={`shrink-0 rounded-full px-3 py-1 text-sm font-extrabold ${s.statut === 'actif' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{s.statut}</span>
+            </div>
+            <p className="text-sm">Ventes de la boutique : <b>{fcfa(revenuVentes(s.id))}</b></p>
+            <div className="flex gap-2">
+              <select className="input !py-3 !text-base" value={s.abonnement} onChange={(e) => offre(s, e.target.value)}>
+                {Object.entries(OFFRES).map(([k, v]) => <option key={k} value={k}>{v.nom}</option>)}
+              </select>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {s.statut !== 'actif' && <button onClick={() => statut(s, 'actif')} className="btn-sm bg-wa text-white">Activer</button>}
+              {s.statut !== 'pause' && <button onClick={() => statut(s, 'pause')} className="btn-sm bg-orange-100 text-promo">Mettre en pause</button>}
+              {s.statut !== 'bloque' && <button onClick={() => confirm('Bloquer cette boutique ?') && statut(s, 'bloque')} className="btn-sm bg-red-50 text-red-700">Bloquer</button>}
+            </div>
+          </div>
+        ))}
+      </section>
+
+      <section className="space-y-2 pb-10">
+        <h2 className="text-xl font-extrabold">Abonnements</h2>
+        {subs.length === 0 && <p className="text-gray-600">Aucune demande.</p>}
+        {subs.map((s) => (
+          <p key={s.id} className="text-sm">
+            {s.shops?.nom_boutique} · {OFFRES[s.offre].nom} · {fcfa(s.montant)} · {s.statut_paiement === 'paye' ? `✅ payé (jusqu’au ${s.date_fin})` : '⏳ impayé'}
+          </p>
+        ))}
+      </section>
+    </main>
+  );
+}
+
+const VUES = ['inscription', 'connexion', 'boutiques', 'dashboard', 'admin'];
+
+export default function Espace() {
+  const [vue, setVue] = useState(null);
+  useEffect(() => {
+    const lire = () => {
+      const v = window.location.hash.replace('#', '');
+      setVue(VUES.includes(v) ? v : 'connexion');
+      window.scrollTo(0, 0);
+    };
+    lire();
+    window.addEventListener('hashchange', lire);
+    return () => window.removeEventListener('hashchange', lire);
+  }, []);
+  if (!vue) return null;
+  if (vue === 'inscription') return <Inscription />;
+  if (vue === 'boutiques') return <Boutiques />;
+  if (vue === 'dashboard') return <Dashboard />;
+  if (vue === 'admin') return <Admin />;
+  return <Connexion />;
+}
