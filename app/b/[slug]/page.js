@@ -12,6 +12,19 @@ function Link({ href, ...p }) {
   return <a href={h} {...p} />;
 }
 
+// Compte une visite par personne et par jour (les vendeurs connectés ne sont pas comptés)
+async function suivreVisite(shopId) {
+  try {
+    const jour = new Date().toISOString().slice(0, 10);
+    const k = 'tbv-' + shopId + '-' + jour;
+    if (localStorage.getItem(k)) return;
+    const { data } = await supabase.auth.getSession();
+    if (data.session) return;
+    localStorage.setItem(k, '1');
+    await supabase.rpc('track_visit', { p_shop: shopId });
+  } catch (e) {}
+}
+
 function PageBoutique({ slug }) {
   const [shop, setShop] = useState(undefined);
   const [produits, setProduits] = useState([]);
@@ -22,6 +35,7 @@ function PageBoutique({ slug }) {
       const { data: s } = await supabase.from('shops').select('*').eq('slug', slug).eq('statut', 'actif').maybeSingle();
       setShop(s || null);
       if (s) {
+        suivreVisite(s.id);
         const { data: p } = await supabase
           .from('products')
           .select('id, nom, prix, ancien_prix, photo_url, categorie, en_rupture, stock')
@@ -186,7 +200,9 @@ function PageProduit({ slug, id }) {
               💬 Commander sur WhatsApp
             </a>
             <button className="btn-orange" onClick={() => setMode('livraison')}>📝 Commander par formulaire</button>
-            <p className="text-center text-sm text-gray-600">Formulaire : paiement à la livraison, Mixx by Yas ou Flooz</p>
+            <p className="text-center text-sm text-gray-600">
+              Formulaire : paiement à la livraison{shop.mixx_number ? ', Mixx by Yas' : ''}{shop.flooz_number ? ', Flooz' : ''}
+            </p>
           </div>
         ) : (
           <FormCommande shop={shop} prod={prod} zones={zones} modeInitial={mode} onDone={setDone} onCancel={() => setMode(null)} />
@@ -194,6 +210,11 @@ function PageProduit({ slug, id }) {
       </div>
     </main>
   );
+}
+
+function joliTel(t) {
+  const d = String(t || '').replace(/^\+228/, '');
+  return '+228 ' + d.replace(/(\d{2})(?=\d)/g, '$1 ');
 }
 
 function FormCommande({ shop, prod, zones, modeInitial, onDone, onCancel }) {
@@ -287,7 +308,7 @@ function FormCommande({ shop, prod, zones, modeInitial, onDone, onCancel }) {
       <div>
         <p className="label">Comment tu paies ?</p>
         <div className="space-y-2">
-          {Object.entries(PAIEMENTS).map(([k, v]) => (
+          {Object.entries(PAIEMENTS).filter(([k]) => k === 'livraison' || shop[k + '_number']).map(([k, v]) => (
             <label key={k} className={`flex items-center gap-3 rounded-2xl border-2 p-4 text-lg font-bold ${f.mode === k ? 'border-wa bg-green-50' : 'border-gray-300'}`}>
               <input type="radio" name="mode" checked={f.mode === k} onChange={() => setF({ ...f, mode: k })} className="h-5 w-5 accent-green-600" />
               {v}{k === 'livraison' && <span className="text-sm font-semibold text-gray-600"> (par défaut)</span>}
@@ -299,10 +320,11 @@ function FormCommande({ shop, prod, zones, modeInitial, onDone, onCancel }) {
       {f.mode !== 'livraison' && (
         <div className="rounded-2xl bg-orange-50 p-4">
           <p className="font-bold">
-            1. Envoie <span className="text-promo">{fcfa(total)}</span> par {PAIEMENTS[f.mode]} au <span className="whitespace-nowrap">{shop.whatsapp_number}</span>
+            1. Envoie <span className="text-promo">{fcfa(total)}</span> par {PAIEMENTS[f.mode]} au <span className="whitespace-nowrap">{joliTel(shop[f.mode + '_number'])}</span>
           </p>
-          <p className="mt-1 font-bold">2. Écris ici le code de la transaction :</p>
-          <input className="input mt-2" value={f.code} onChange={set('code')} placeholder="Code reçu par SMS" />
+          <p className="mt-1 font-bold">2. Après l’envoi, {PAIEMENTS[f.mode]} t’envoie un SMS de confirmation. Recopie ici le numéro de la transaction (la référence) :</p>
+          <input className="input mt-2" value={f.code} onChange={set('code')} placeholder="Numéro de transaction du SMS" />
+          <p className="mt-2 text-sm text-gray-700">Le vendeur compare ce numéro avec son propre SMS avant de te livrer.</p>
         </div>
       )}
 
@@ -355,4 +377,5 @@ export default function Page() {
     return () => window.removeEventListener('hashchange', lire);
   }, []);
   return hash.startsWith('#p-') ? <PageProduit slug={slug} id={hash.slice(3)} /> : <PageBoutique slug={slug} />;
-}
+    }
+  
