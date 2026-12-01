@@ -836,6 +836,7 @@ function Dashboard() {
   const [shop, setShop] = useState(undefined);
   const [orders, setOrders] = useState([]);
   const [visits, setVisits] = useState([]);
+  const [estAdmin, setEstAdmin] = useState(false);
   const [tab, setTab] = useState('boutique');
 
   const chargerShop = useCallback(async (userId) => {
@@ -867,6 +868,7 @@ function Dashboard() {
       const { data } = await supabase.auth.getSession();
       if (!data.session) return router.replace('/connexion');
       setUid(data.session.user.id);
+      supabase.from('users').select('role').eq('id', data.session.user.id).maybeSingle().then(({ data: u }) => setEstAdmin(!!u && u.role === 'super_admin'));
       const s = await chargerShop(data.session.user.id);
       if (s) chargerOrders(s.id);
     })();
@@ -903,6 +905,7 @@ function Dashboard() {
           {shop.statut !== 'actif' && <p className="text-sm font-bold text-promo">Boutique {shop.statut === 'bloque' ? 'bloquée' : 'en pause'}</p>}
         </div>
         <div className="flex shrink-0 gap-2">
+          {estAdmin && <Link href="/admin" className="btn-sm bg-promo text-white">Admin</Link>}
           <Link href={`/b/${shop.slug}`} className="btn-sm bg-gray-100">Voir</Link>
           <button onClick={quitter} className="btn-sm bg-gray-100">Sortir</button>
         </div>
@@ -1004,7 +1007,10 @@ function Admin() {
     <main className="space-y-4 px-4 py-5">
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-extrabold">Super admin</h1>
-        <button onClick={async () => { await supabase.auth.signOut(); router.replace('/'); }} className="btn-sm bg-gray-100">Sortir</button>
+        <div className="flex shrink-0 gap-2">
+          <Link href="/dashboard" className="btn-sm bg-wa text-white">Ma boutique</Link>
+          <button onClick={async () => { await supabase.auth.signOut(); router.replace('/'); }} className="btn-sm bg-gray-100">Sortir</button>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
