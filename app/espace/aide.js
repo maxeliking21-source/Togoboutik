@@ -71,7 +71,7 @@ export function Aide({ shop }) {
       </Q>
 
       <Q q="⭐ Quelles sont les offres ?">
-        <p><b>Gratuit</b> : 3 produits, vitrine seulement, les clients ne peuvent pas commander. <b>Start</b> : 2 500 FCFA par mois, 30 produits, commandes. <b>Pro</b> : 5 000 FCFA par mois, produits illimités, commandes.</p>
+        <p><b>Gratuit</b> : 3 produits, vitrine seulement, les clients ne peuvent pas commander. <b>Start</b> : 2 500 FCFA par mois, 30 produits, commandes. <b>Pro</b> : 5 000 FCFA par mois, produits illimités, commandes et un <b>accompagnement personnel</b> : on t’aide par WhatsApp à bien lancer et à développer ta boutique.</p>
         <p>Pour changer d’offre : <b>⚙️ Réglages</b> puis <b>Mon abonnement</b>, touche <b>Passer à…</b>, paie par Mixx ou Flooz, puis envoie la preuve sur WhatsApp. L’offre est activée à la main après vérification du paiement.</p>
       </Q>
 
