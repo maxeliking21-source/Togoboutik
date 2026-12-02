@@ -7,9 +7,9 @@ const ETAPES = [
 ];
 
 const OFFRES = [
-  { nom: 'Gratuit', prix: '0 FCFA', d: '5 produits', pop: false },
-  { nom: 'Start', prix: '2 500 FCFA/mois', d: '30 produits', pop: true },
-  { nom: 'Pro', prix: '5 000 FCFA/mois', d: 'Produits illimités', pop: false },
+  { nom: 'Gratuit', prix: '0 FCFA', d: '3 produits · vitrine seulement, sans commandes', pop: false },
+  { nom: 'Start', prix: '2 500 FCFA/mois', d: '30 produits · commandes · Visites · Guide d’aide', pop: true },
+  { nom: 'Pro', prix: '5 000 FCFA/mois', d: 'Produits illimités · commandes · Visites · Guide d’aide', pop: false },
 ];
 
 export default function Accueil() {
@@ -79,4 +79,4 @@ export default function Accueil() {
       </footer>
     </main>
   );
-}
+            }
