@@ -59,6 +59,7 @@ function PageBoutique({ slug }) {
 
   const cats = CATEGORIES.filter((c) => produits.some((p) => p.categorie === c));
   const liste = produits.filter((p) => !cat || p.categorie === cat);
+  const commandesOuvertes = shop.abonnement !== 'gratuit';
 
   return (
     <main className="pb-10">
@@ -77,14 +78,20 @@ function PageBoutique({ slug }) {
           </div>
         </div>
         {shop.description && <p className="mt-3 text-gray-700">{shop.description}</p>}
-        <a
-          href={waLink(shop.whatsapp_number, `Bonjour ${shop.nom_boutique}, je viens de voir votre boutique.`)}
-          target="_blank" rel="noreferrer"
-          className="btn-green mt-4"
-        >
-          💬 Écrire sur WhatsApp
-        </a>
-        <p className="mt-2 text-center text-sm text-gray-600">🚚 Livraison partout au Togo</p>
+        {commandesOuvertes ? (
+          <>
+            <a
+              href={waLink(shop.whatsapp_number, `Bonjour ${shop.nom_boutique}, je viens de voir votre boutique.`)}
+              target="_blank" rel="noreferrer"
+              className="btn-green mt-4"
+            >
+              💬 Écrire sur WhatsApp
+            </a>
+            <p className="mt-2 text-center text-sm text-gray-600">🚚 Livraison partout au Togo</p>
+          </>
+        ) : (
+          <p className="mt-4 rounded-2xl bg-gray-100 p-3 text-center text-gray-700">Cette boutique n’accepte pas encore les commandes en ligne. Reviens bientôt.</p>
+        )}
       </header>
 
       {cats.length > 1 && (
@@ -117,7 +124,7 @@ function PageBoutique({ slug }) {
               <p className="text-lg font-extrabold">{fcfa(p.prix)}</p>
               {p.ancien_prix > p.prix && <p className="text-sm text-promo line-through">{fcfa(p.ancien_prix)}</p>}
             </Link>
-            {p.en_rupture ? (
+            {!commandesOuvertes ? null : p.en_rupture ? (
               <span className="mt-2 rounded-xl bg-gray-200 py-3 text-center font-bold text-gray-600">Épuisé</span>
             ) : (
               <Link href={`/b/${slug}/p/${p.id}`} className="mt-auto pt-2">
@@ -173,7 +180,15 @@ function PageProduit({ slug, id }) {
   return (
     <main className="pb-10">
       <div className="px-4 py-3">
-        <Link href={`/b/${slug}`} className="text-lg font-bold text-gray-600">← {shop.nom_boutique}</Link>
+        <Link href={`/b/${slug}`} className="flex items-center gap-2 text-lg font-bold text-gray-600">
+          <span>←</span>
+          {shop.logo_url ? (
+            <img src={shop.logo_url} alt="" className="h-9 w-9 rounded-full object-cover" />
+          ) : (
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-wa text-lg font-extrabold text-white">{shop.nom_boutique[0]?.toUpperCase()}</span>
+          )}
+          <span className="min-w-0 truncate">{shop.nom_boutique}</span>
+        </Link>
       </div>
       <div className="relative aspect-square w-full bg-gray-100">
         {prod.photo_url && <img src={prod.photo_url} alt={prod.nom} className="h-full w-full object-cover" />}
@@ -188,7 +203,9 @@ function PageProduit({ slug, id }) {
         </p>
         {prod.description && <p className="mt-3 whitespace-pre-line text-gray-800">{prod.description}</p>}
 
-        {prod.en_rupture || prod.stock < 1 ? (
+        {shop.abonnement === 'gratuit' ? (
+          <p className="mt-5 rounded-2xl bg-gray-100 p-4 text-center text-gray-700">Cette boutique n’accepte pas encore les commandes en ligne. Reviens bientôt.</p>
+        ) : prod.en_rupture || prod.stock < 1 ? (
           <p className="err mt-5">Ce produit est en rupture de stock.</p>
         ) : mode === null ? (
           <div className="mt-5 space-y-3">
@@ -377,5 +394,5 @@ export default function Page() {
     return () => window.removeEventListener('hashchange', lire);
   }, []);
   return hash.startsWith('#p-') ? <PageProduit slug={slug} id={hash.slice(3)} /> : <PageBoutique slug={slug} />;
-    }
-  
+         }
+    
