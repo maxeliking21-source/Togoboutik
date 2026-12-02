@@ -422,7 +422,7 @@ function BoutiqueTab({ shop, uid, onShopChange }) {
       </div>
 
       {limiteAtteinte ? (
-        <p className="err">Limite de {plan.produits} produits atteinte. Passe à une offre supérieure plus bas.</p>
+        <p className="err">Limite de {plan.produits} produits atteinte. Passe à une offre supérieure dans l’onglet Réglages (⭐ Mon abonnement).</p>
       ) : (
         <button className="btn-green" onClick={() => setForm('new')}>➕ Ajouter un produit</button>
       )}
@@ -447,8 +447,6 @@ function BoutiqueTab({ shop, uid, onShopChange }) {
         </div>
       ))}
 
-      <Reglages shop={shop} uid={uid} onShopChange={onShopChange} nbProduits={produits.length} />
-
       {form && (
         <ProductForm
           shop={shop}
@@ -464,7 +462,7 @@ function BoutiqueTab({ shop, uid, onShopChange }) {
 
 function Reglages({ shop, uid, onShopChange }) {
   return (
-    <div className="space-y-3 pt-4">
+    <div className="space-y-3">
       <h2 className="text-2xl font-extrabold">Réglages</h2>
       <Section titre="🏪 Profil de la boutique"><Profil shop={shop} uid={uid} onShopChange={onShopChange} /></Section>
       <Section titre="🚚 Zones de livraison"><Zones shop={shop} /></Section>
@@ -839,6 +837,7 @@ const ONGLETS = [
   { id: 'boutique', label: 'Boutique', icon: '🛍️' },
   { id: 'commandes', label: 'Commandes', icon: '📦' },
   { id: 'dashboard', label: 'Dashboard', icon: '📊' },
+  { id: 'reglages', label: 'Réglages', icon: '⚙️' },
 ];
 
 function Dashboard() {
@@ -929,6 +928,7 @@ function Dashboard() {
         {tab === 'boutique' && <BoutiqueTab shop={shop} uid={uid} onShopChange={() => chargerShop(uid)} />}
         {tab === 'commandes' && <OrdersTab shop={shop} orders={orders} visits={visits} reload={() => chargerOrders(shop.id)} />}
         {tab === 'dashboard' && <StatsTab orders={orders} />}
+        {tab === 'reglages' && <Reglages shop={shop} uid={uid} onShopChange={() => chargerShop(uid)} />}
       </main>
 
       <nav className="fixed bottom-0 left-0 right-0 z-10 border-t border-gray-200 bg-white">
