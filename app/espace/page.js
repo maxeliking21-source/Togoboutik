@@ -604,6 +604,11 @@ function Zones({ shop }) {
   );
 }
 
+function joliNum(n) {
+  const d = String(n || '').replace(/\D/g, '').replace(/^228/, '');
+  return d.length === 8 ? '+228 ' + d.replace(/(\d{2})(?=\d)/g, '$1 ').trim() : n;
+}
+
 function Abonnement({ shop }) {
   const [subs, setSubs] = useState([]);
   const [msg, setMsg] = useState('');
@@ -631,10 +636,22 @@ function Abonnement({ shop }) {
   return (
     <div className="space-y-3">
       <p className="text-lg">Offre actuelle : <b className="text-wa-dark">{OFFRES[shop.abonnement].nom}</b></p>
+      <div className="rounded-xl bg-orange-50 border-2 border-promo p-3">
+        <p className="font-extrabold">💳 Où payer ton abonnement</p>
+        {contact && (contact.mixx || contact.flooz) ? (
+          <>
+            {contact.mixx && <p className="text-lg">Mixx by Yas : <b>{joliNum(contact.mixx)}</b></p>}
+            {contact.flooz && <p className="text-lg">Flooz : <b>{joliNum(contact.flooz)}</b></p>}
+            <p className="text-sm text-gray-700">Envoie le montant, puis clique sur « Passer à… » et envoie le code de la transaction sur WhatsApp.</p>
+          </>
+        ) : (
+          <p className="text-sm text-gray-700">Clique sur « Passer à… » : le support te donne le numéro de paiement sur WhatsApp.</p>
+        )}
+      </div>
       {['start', 'pro'].filter((k) => k !== shop.abonnement).map((k) => (
         <div key={k} className="rounded-xl border-2 border-gray-200 p-3">
           <p className="text-lg font-extrabold">{OFFRES[k].nom} : <span className="text-promo">{fcfa(OFFRES[k].prix)}/mois</span></p>
-          <p className="text-gray-700">{OFFRES[k].produits === Infinity ? 'Produits illimités' : `${OFFRES[k].produits} produits`}</p>
+          <p className="text-gray-700">{OFFRES[k].produits === Infinity ? 'Produits illimités' : `${OFFRES[k].produits} produits`}{k === 'pro' ? ' + accompagnement personnel' : ''}</p>
           <button onClick={() => demander(k)} className="btn-orange mt-2 py-3 text-base">Passer à {OFFRES[k].nom}</button>
         </div>
       ))}
