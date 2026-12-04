@@ -872,6 +872,43 @@ const ONGLETS = [
   { id: 'reglages', label: 'Réglages', icon: '⚙️' },
 ];
 
+function Bienvenue({ shop, onAbo, onFermer }) {
+  const contact = useSupport();
+  const wa = contact && contact.whatsapp;
+  const gratuit = shop.abonnement === 'gratuit';
+  return (
+    <div className="mb-4 space-y-3 rounded-2xl border-2 border-wa bg-green-50 p-4">
+      <p className="text-xl font-extrabold">🎉 Bienvenue sur TogoBoutik !</p>
+      <p>Ta boutique <b>{shop.nom_boutique}</b> est créée. Pour bien démarrer :</p>
+      <ol className="list-decimal space-y-1 pl-5">
+        <li>Ajoute tes premiers produits (photo + prix en FCFA).</li>
+        <li>Dans <b>Réglages</b>, remplis ton profil : ville, WhatsApp, Mixx / Flooz.</li>
+        <li>Partage ton lien sur WhatsApp, Facebook et TikTok.</li>
+      </ol>
+      {gratuit && (
+        <div className="space-y-1 rounded-xl bg-white p-3">
+          <p className="font-extrabold">Pour recevoir des commandes :</p>
+          <p><b>Start</b> · <span className="font-bold text-promo">{fcfa(OFFRES.start.prix)}/mois</span> : {OFFRES.start.produits} produits, commandes en ligne, guide d’aide.</p>
+          <p><b>Pro</b> · <span className="font-bold text-promo">{fcfa(OFFRES.pro.prix)}/mois</span> : produits illimités, commandes, guide + accompagnement personnel.</p>
+          <p className="text-sm text-gray-600">Avec le plan Gratuit, tes clients voient ta vitrine (3 produits) mais ne peuvent pas commander.</p>
+        </div>
+      )}
+      {gratuit && <button onClick={onAbo} className="btn-orange py-3 text-base">Voir les abonnements</button>}
+      {wa && (
+        <a
+          href={waLink(wa, `Bonjour, je viens de créer ma boutique "${shop.nom_boutique}" (${shop.slug}) sur TogoBoutik. J'ai une question : `)}
+          target="_blank"
+          rel="noreferrer"
+          className="btn-green py-3 text-base"
+        >
+          Écrire au support sur WhatsApp
+        </a>
+      )}
+      <button onClick={onFermer} className="btn-line py-3 text-base">J’ai compris, fermer</button>
+    </div>
+  );
+}
+
 function Dashboard() {
   const router = useRouter();
   const [uid, setUid] = useState(null);
@@ -882,6 +919,7 @@ function Dashboard() {
   const [ouvrirAide, setOuvrirAide] = useState(false);
   const [ouvrirAbo, setOuvrirAbo] = useState(false);
   const [tab, setTab] = useState('boutique');
+  const [bienvenue, setBienvenue] = useState(false);
 
   const chargerShop = useCallback(async (userId) => {
     const { data } = await supabase.from('shops').select('*').eq('user_id', userId).maybeSingle();
@@ -925,6 +963,19 @@ function Dashboard() {
     return () => clearInterval(t);
   }, [shop, chargerOrders]);
 
+  // Message de bienvenue : affiché une fois par boutique, jusqu'à ce que le vendeur le ferme
+  const shopId = shop ? shop.id : null;
+  useEffect(() => {
+    if (!shopId) return;
+    let deja = false;
+    try { deja = !!localStorage.getItem('tb-bienvenue-' + shopId); } catch (_) {}
+    setBienvenue(!deja);
+  }, [shopId]);
+  function fermerBienvenue() {
+    try { localStorage.setItem('tb-bienvenue-' + shopId, '1'); } catch (_) {}
+    setBienvenue(false);
+  }
+
   async function quitter() {
     await supabase.auth.signOut();
     router.replace('/');
@@ -960,7 +1011,10 @@ function Dashboard() {
       </header>
 
       <main className="px-4 py-4">
-        {shop.abonnement === 'gratuit' && (
+        {tab === 'boutique' && bienvenue && (
+          <Bienvenue shop={shop} onFermer={fermerBienvenue} onAbo={() => { setOuvrirAbo(true); setOuvrirAide(false); setTab('reglages'); window.scrollTo(0, 0); }} />
+        )}
+        {shop.abonnement === 'gratuit' && !(tab === 'boutique' && bienvenue) && (
           <div className="mb-4 rounded-2xl border-2 border-promo bg-orange-50 p-4">
             <p className="text-lg font-extrabold">🔒 Boutique en mode Gratuit</p>
             <p className="mt-1 text-gray-800">Tes clients voient tes produits, mais ils <b>ne peuvent pas encore commander</b>. Avec <b>Start</b> (2 500 FCFA/mois) : commandes par WhatsApp et formulaire, 30 produits, guide d’aide.</p>
