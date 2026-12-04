@@ -148,6 +148,7 @@ function PageProduit({ slug, id }) {
   const [zones, setZones] = useState([]);
   const [mode, setMode] = useState(null); // null = formulaire fermé
   const [done, setDone] = useState(null);
+  const [im, setIm] = useState(0);
 
   useEffect(() => {
     (async () => {
@@ -174,6 +175,7 @@ function PageProduit({ slug, id }) {
 
   if (done) return <Confirmation done={done} shop={shop} slug={slug} />;
 
+  const images = prod.photos && prod.photos.length ? prod.photos : prod.photo_url ? [prod.photo_url] : [];
   const promo = prod.ancien_prix > prod.prix;
   const pct = promo ? Math.round(((prod.ancien_prix - prod.prix) / prod.ancien_prix) * 100) : 0;
 
@@ -191,9 +193,18 @@ function PageProduit({ slug, id }) {
         </Link>
       </div>
       <div className="relative aspect-square w-full bg-gray-100">
-        {prod.photo_url && <img src={prod.photo_url} alt={prod.nom} className="h-full w-full object-cover" />}
+        {images[im] && <img src={images[im]} alt={prod.nom} className="h-full w-full object-cover" />}
         {promo && <span className="absolute left-3 top-3 rounded-xl bg-promo px-3 py-1 text-lg font-extrabold text-white">-{pct}%</span>}
       </div>
+      {images.length > 1 && (
+        <div className="flex gap-2 overflow-x-auto px-4 pt-3">
+          {images.map((u, i) => (
+            <button key={u} type="button" onClick={() => setIm(i)} className={`h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 ${i === im ? 'border-wa' : 'border-transparent'}`}>
+              <img src={u} alt="" className="h-full w-full object-cover" />
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="px-4 pt-4">
         <h1 className="text-2xl font-extrabold">{prod.nom}</h1>
@@ -394,5 +405,4 @@ export default function Page() {
     return () => window.removeEventListener('hashchange', lire);
   }, []);
   return hash.startsWith('#p-') ? <PageProduit slug={slug} id={hash.slice(3)} /> : <PageBoutique slug={slug} />;
-         }
-    
+}
