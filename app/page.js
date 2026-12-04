@@ -14,7 +14,7 @@ const OFFRES = [
     d: '3 produits · vitrine seulement, sans commandes',
     oui: [
       'Ta boutique en ligne avec ton lien personnel',
-      '3 produits avec photo et prix en FCFA',
+      '3 produits avec 1 photo et le prix en FCFA',
       'Le nombre de visites de ta boutique est compté',
       'Tu peux passer à Start quand tu veux',
     ],
@@ -29,7 +29,7 @@ const OFFRES = [
     d: '30 produits · commandes · Mixx / Flooz · Guide d’aide',
     oui: [
       'Tout ce qu’il y a dans Gratuit',
-      '30 produits',
+      '30 produits, jusqu’à 3 photos par produit',
       'Tes clients commandent sur WhatsApp ou par formulaire',
       'Paiement à la livraison, Mixx by Yas et Flooz avec tes propres numéros',
       'Zones de livraison avec prix en FCFA',
@@ -43,7 +43,7 @@ const OFFRES = [
     d: 'Produits illimités · accompagnement personnel · commandes · Mixx / Flooz',
     oui: [
       'Tout ce qu’il y a dans Start',
-      'Produits illimités',
+      'Produits illimités, jusqu’à 5 photos par produit',
       'Accompagnement personnel : on t’aide par WhatsApp à bien lancer et à développer ta boutique',
       'Pour les grandes boutiques qui ont beaucoup d’articles',
     ],
