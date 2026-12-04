@@ -14,9 +14,9 @@ export const VILLES = ['Lomé', 'Atakpamé', 'Kara', 'Sokodé', 'Kpalimé', 'Dap
 export const CATEGORIES = ['Vêtements', 'Chaussures', 'Cosmétiques', 'Téléphones', 'Alimentaire', 'Autre'];
 
 export const OFFRES = {
-  gratuit: { nom: 'Gratuit', prix: 0, produits: 3 },
-  start: { nom: 'Start', prix: 2500, produits: 30 },
-  pro: { nom: 'Pro', prix: 5000, produits: Infinity },
+  gratuit: { nom: 'Gratuit', prix: 0, produits: 3, photos: 1 },
+  start: { nom: 'Start', prix: 2500, produits: 30, photos: 3 },
+  pro: { nom: 'Pro', prix: 5000, produits: Infinity, photos: 5 },
 };
 
 export const STATUTS = {
@@ -118,6 +118,7 @@ export function genererDescription({ nom, categorie, prix, boutique }) {
 
 export function messageErreur(e) {
   const m = (e && (e.message || e.details)) || '';
+  if (m.includes('LIMITE_PHOTOS')) return "Tu as atteint le nombre de photos de ton offre. Passe à Start (3 photos) ou Pro (5 photos).";
   if (m.includes('LIMITE_PRODUITS')) return "Tu as atteint la limite de produits de ton offre. Passe à l'offre Start ou Pro.";
   if (m.includes('COMMANDES_INDISPONIBLES')) return "Cette boutique ne prend pas encore de commandes en ligne.";
   if (m.includes('STOCK_INSUFFISANT')) return 'Stock insuffisant pour cette quantité.';
