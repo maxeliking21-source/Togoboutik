@@ -45,6 +45,7 @@ const OFFRES = [
       'Tout ce qu’il y a dans Start',
       'Produits illimités, jusqu’à 5 photos par produit',
       'Accompagnement personnel : on t’aide par WhatsApp à bien lancer et à développer ta boutique',
+      'Vidéo publicitaire de 15 secondes pour tes produits, sur demande',
       'Pour les grandes boutiques qui ont beaucoup d’articles',
     ],
     non: [],
