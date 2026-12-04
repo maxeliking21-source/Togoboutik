@@ -261,23 +261,33 @@ function ProductForm({ shop, uid, produit, onClose, onSaved }) {
     categorie: produit?.categorie || 'Vêtements',
     description: produit?.description || '',
   });
-  const [photoUrl, setPhotoUrl] = useState(produit?.photo_url || '');
+  const maxPhotos = (OFFRES[shop.abonnement] || OFFRES.gratuit).photos;
+  const [photos, setPhotos] = useState(produit?.photos?.length ? produit.photos : produit?.photo_url ? [produit.photo_url] : []);
   const [up, setUp] = useState(false);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
-  async function choisirPhoto(e) {
-    const file = e.target.files[0];
-    if (!file) return;
+  async function choisirPhotos(e) {
+    const input = e.target;
+    const files = Array.from(input.files || []).slice(0, Math.max(0, maxPhotos - photos.length));
+    input.value = '';
+    if (!files.length) return;
     setUp(true);
-    try {
-      setPhotoUrl(await uploadPhoto(file, uid));
-    } catch (_) {
-      setErr("La photo n'a pas pu être envoyée. Réessaie.");
+    setErr('');
+    const ajout = [];
+    for (const file of files) {
+      try {
+        ajout.push(await uploadPhoto(file, uid));
+      } catch (_) {
+        setErr("Une photo n'a pas pu être envoyée. Réessaie.");
+      }
     }
+    setPhotos((p) => [...p, ...ajout].slice(0, maxPhotos));
     setUp(false);
   }
+  function retirerPhoto(i) { setPhotos(photos.filter((_, j) => j !== i)); }
+  function mettreEnPremier(i) { setPhotos([photos[i], ...photos.filter((_, j) => j !== i)]); }
 
   async function enregistrer(e) {
     e.preventDefault();
@@ -297,7 +307,8 @@ function ProductForm({ shop, uid, produit, onClose, onSaved }) {
       stock,
       categorie: f.categorie,
       description: f.description.trim() || null,
-      photo_url: photoUrl || null,
+      photo_url: photos[0] || null,
+      photos,
       en_rupture: stock === 0,
     };
     setBusy(true);
@@ -321,12 +332,27 @@ function ProductForm({ shop, uid, produit, onClose, onSaved }) {
         </div>
 
         <div>
-          <label className="label">Photo</label>
-          <label className="flex aspect-square w-full cursor-pointer items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-gray-300 bg-gray-50">
-            {photoUrl ? <img src={photoUrl} alt="" className="h-full w-full object-cover" /> : <span className="text-lg font-bold text-gray-500">{up ? 'Envoi…' : '📷 Prendre / choisir une photo'}</span>}
-            <input type="file" accept="image/*" onChange={choisirPhoto} className="hidden" />
-          </label>
-          {photoUrl && <p className="mt-1 text-sm text-gray-600">{up ? 'Envoi…' : 'Touche la photo pour la changer.'}</p>}
+          <label className="label">Photos ({photos.length}/{maxPhotos})</label>
+          <div className="grid grid-cols-3 gap-2">
+            {photos.map((u, i) => (
+              <div key={u} className="relative aspect-square overflow-hidden rounded-xl border border-gray-200">
+                <img src={u} alt="" className="h-full w-full object-cover" />
+                {i === 0 ? (
+                  <span className="absolute left-1 top-1 rounded bg-wa px-1.5 py-0.5 text-xs font-bold text-white">Principale</span>
+                ) : (
+                  <button type="button" onClick={() => mettreEnPremier(i)} className="absolute left-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-xs font-bold text-white">★ Principale</button>
+                )}
+                <button type="button" onClick={() => retirerPhoto(i)} className="absolute right-1 top-1 rounded-full bg-black/60 px-2 py-0.5 text-sm font-bold text-white">✕</button>
+              </div>
+            ))}
+            {photos.length < maxPhotos && (
+              <label className="flex aspect-square cursor-pointer items-center justify-center rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 p-1 text-center text-sm font-bold text-gray-500">
+                {up ? 'Envoi…' : '📷 Ajouter'}
+                <input type="file" accept="image/*" multiple onChange={choisirPhotos} className="hidden" />
+              </label>
+            )}
+          </div>
+          {maxPhotos < 5 && <p className="mt-1 text-sm text-gray-600">Ton offre permet {maxPhotos} photo{maxPhotos > 1 ? 's' : ''} par produit. Avec Pro : 5 photos.</p>}
         </div>
 
         <div>
@@ -651,7 +677,7 @@ function Abonnement({ shop }) {
       {['start', 'pro'].filter((k) => k !== shop.abonnement).map((k) => (
         <div key={k} className="rounded-xl border-2 border-gray-200 p-3">
           <p className="text-lg font-extrabold">{OFFRES[k].nom} : <span className="text-promo">{fcfa(OFFRES[k].prix)}/mois</span></p>
-          <p className="text-gray-700">{OFFRES[k].produits === Infinity ? 'Produits illimités' : `${OFFRES[k].produits} produits`}{k === 'pro' ? ' + accompagnement personnel' : ''}</p>
+          <p className="text-gray-700">{OFFRES[k].produits === Infinity ? 'Produits illimités' : `${OFFRES[k].produits} produits`} · {OFFRES[k].photos} photos par produit{k === 'pro' ? ' + accompagnement personnel' : ''}</p>
           <button onClick={() => demander(k)} className="btn-orange mt-2 py-3 text-base">Passer à {OFFRES[k].nom}</button>
         </div>
       ))}
