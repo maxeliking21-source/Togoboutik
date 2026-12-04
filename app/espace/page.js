@@ -320,7 +320,7 @@ function ProductForm({ shop, uid, produit, onClose, onSaved }) {
       setBusy(false);
       return;
     }
-    onSaved();
+    onSaved({ nom: row.nom, prix, nbPhotos: photos.length, nouveau: !edition });
   }
 
   return (
@@ -340,7 +340,7 @@ function ProductForm({ shop, uid, produit, onClose, onSaved }) {
                 {i === 0 ? (
                   <span className="absolute left-1 top-1 rounded bg-wa px-1.5 py-0.5 text-xs font-bold text-white">Principale</span>
                 ) : (
-                  <button type="button" onClick={() => mettreEnPremier(i)} className="absolute left-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-xs font-bold text-white">★ Principale</button>
+                  <button type="button" onClick={() => mettreEnPremier(i)} title="Choisir comme photo principale" aria-label="Choisir comme photo principale" className="absolute left-1 top-1 rounded bg-black/60 px-2 py-0.5 text-sm font-bold text-white">★</button>
                 )}
                 <button type="button" onClick={() => retirerPhoto(i)} className="absolute right-1 top-1 rounded-full bg-black/60 px-2 py-0.5 text-sm font-bold text-white">✕</button>
               </div>
@@ -407,6 +407,8 @@ function BoutiqueTab({ shop, uid, onShopChange }) {
   const [produits, setProduits] = useState([]);
   const [form, setForm] = useState(null); // null | 'new' | produit
   const [copie, setCopie] = useState(false);
+  const [propVideo, setPropVideo] = useState(null); // proposition de vidéo pub après l'ajout d'un produit avec photos
+  const contact = useSupport();
   const plan = OFFRES[shop.abonnement];
 
   const charger = useCallback(async () => {
@@ -444,6 +446,30 @@ function BoutiqueTab({ shop, uid, onShopChange }) {
         </div>
       </div>
 
+      {propVideo && (
+        <div className="space-y-2 rounded-2xl border-2 border-promo bg-orange-50 p-4">
+          <p className="text-lg font-extrabold">🎬 Une vidéo pub pour « {propVideo.nom} » ?</p>
+          {shop.abonnement === 'pro' ? (
+            <>
+              <p>Avec ton abonnement <b>Pro</b>, on crée pour toi une <b>vidéo publicitaire de 15 secondes</b> avec tes photos, prête à partager sur TikTok, WhatsApp et Facebook.</p>
+              {contact && contact.whatsapp && (
+                <a
+                  href={waLink(contact.whatsapp, `Bonjour, je suis abonné Pro. Je veux une vidéo pub de 15 secondes pour mon produit "${propVideo.nom}" (${fcfa(propVideo.prix)}) de la boutique "${shop.nom_boutique}". Lien : ${lien}. Je t'envoie mes photos ici.`)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn-green py-3 text-base"
+                >
+                  🎬 Oui, je veux ma vidéo
+                </a>
+              )}
+            </>
+          ) : (
+            <p>Avec l’abonnement <b>Pro</b>, on crée une <b>vidéo publicitaire de 15 secondes</b> pour tes produits. Va dans <b>Réglages › Mon abonnement</b> pour passer à Pro.</p>
+          )}
+          <button onClick={() => setPropVideo(null)} className="btn-line py-3 text-base">Plus tard</button>
+        </div>
+      )}
+
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-extrabold">Mes produits <span className="text-base text-gray-500">({produits.length}{plan.produits !== Infinity ? `/${plan.produits}` : ''})</span></h2>
       </div>
@@ -480,7 +506,7 @@ function BoutiqueTab({ shop, uid, onShopChange }) {
           uid={uid}
           produit={form === 'new' ? null : form}
           onClose={() => setForm(null)}
-          onSaved={() => { setForm(null); charger(); }}
+          onSaved={(info) => { setForm(null); charger(); if (info && info.nouveau && info.nbPhotos > 0) setPropVideo(info); }}
         />
       )}
     </div>
@@ -677,7 +703,7 @@ function Abonnement({ shop }) {
       {['start', 'pro'].filter((k) => k !== shop.abonnement).map((k) => (
         <div key={k} className="rounded-xl border-2 border-gray-200 p-3">
           <p className="text-lg font-extrabold">{OFFRES[k].nom} : <span className="text-promo">{fcfa(OFFRES[k].prix)}/mois</span></p>
-          <p className="text-gray-700">{OFFRES[k].produits === Infinity ? 'Produits illimités' : `${OFFRES[k].produits} produits`} · {OFFRES[k].photos} photos par produit{k === 'pro' ? ' + accompagnement personnel' : ''}</p>
+          <p className="text-gray-700">{OFFRES[k].produits === Infinity ? 'Produits illimités' : `${OFFRES[k].produits} produits`} · {OFFRES[k].photos} photos par produit{k === 'pro' ? ' + accompagnement personnel + vidéo pub' : ''}</p>
           <button onClick={() => demander(k)} className="btn-orange mt-2 py-3 text-base">Passer à {OFFRES[k].nom}</button>
         </div>
       ))}
